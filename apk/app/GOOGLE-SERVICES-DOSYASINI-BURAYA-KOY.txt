@@ -1,0 +1,1 @@
+APK build almadan once Firebase google-services.json dosyasini bu klasore koy.

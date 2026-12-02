@@ -12,12 +12,11 @@ android {
         applicationId = "com.uzaktanbildirim.mobile"
         minSdk = 26
         targetSdk = 35
-        versionCode = 76
-        versionName = "7.6"
-
-        buildConfigField("boolean", "FORCE_ENGLISH", "true")
+        versionCode = 144
+        versionName = "14.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("boolean", "FORCE_ENGLISH", "false")
     }
 
     buildTypes {
@@ -40,8 +39,8 @@ android {
     }
 
     buildFeatures {
-        buildConfig = true
         viewBinding = true
+        buildConfig = true
     }
 }
 
@@ -54,6 +53,11 @@ dependencies {
     implementation("androidx.constraintlayout:constraintlayout:2.2.1")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("com.google.firebase:firebase-messaging")
+    implementation("com.google.android.gms:play-services-cronet:18.0.1")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("io.github.webrtc-sdk:android:144.7559.05")
 }
+
+
 
 

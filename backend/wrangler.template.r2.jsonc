@@ -4,11 +4,14 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-03-30",
   "workers_dev": true,
+  "triggers": { "crons": ["*/10 * * * *"] },
+  __CUSTOM_DOMAIN_SECTION__
   "observability": {
     "enabled": true
   },
   "vars": {
-    "PAIRING_TTL_MINUTES": "15"
+    "PAIRING_TTL_MINUTES": "15",
+    "P2P_STUN_URLS": "stun:stun.l.google.com:19302,stun:stun.cloudflare.com:3478"
   },
   "r2_buckets": [
     {
@@ -29,6 +32,10 @@
       {
         "name": "SESSION_HUB",
         "class_name": "AgentSessionHub"
+      },
+      {
+        "name": "P2P_SESSION_HUB",
+        "class_name": "P2PSessionHub"
       }
     ]
   },
@@ -36,6 +43,10 @@
     {
       "tag": "v1",
       "new_sqlite_classes": ["AgentSessionHub"]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": ["P2PSessionHub"]
     }
   ]
 }

@@ -1,5 +1,60 @@
 import { DurableObject } from "cloudflare:workers";
 
+// Isolate observations reset with the process; they are never account-wide quota.
+const observedRuntime = { since: Date.now(), httpRequests: 0, webSocketMessages: 0,
+  d1Statements: 0, d1RowsRead: 0, d1RowsWritten: 0, d1UnmeteredStatements: 0 };
+const meteredDatabases = new WeakMap<D1Database, D1Database>();
+const originalStatements = new WeakMap<D1PreparedStatement, D1PreparedStatement>();
+function recordD1Result(result: { meta?: { rows_read?: number; rows_written?: number } }): void {
+  observedRuntime.d1Statements++;
+  const meta = result?.meta;
+  if (typeof meta?.rows_read === "number" && typeof meta.rows_written === "number") {
+    observedRuntime.d1RowsRead += meta.rows_read;
+    observedRuntime.d1RowsWritten += meta.rows_written;
+  } else observedRuntime.d1UnmeteredStatements++;
+}
+function meterDatabase(database: D1Database): D1Database {
+  const existing = meteredDatabases.get(database);
+  if (existing) return existing;
+  function statement(raw: D1PreparedStatement): D1PreparedStatement {
+    const wrapped = new Proxy(raw, { get(target, property) {
+      if (property === "bind") return (...values: unknown[]) => statement(target.bind(...values));
+      if (property === "first") return async (column?: string) => {
+        const result = await target.all<Record<string, unknown>>();
+        recordD1Result(result);
+        const row = result.results[0];
+        if (!row) return null;
+        if (column === undefined) return row;
+        if (!(column in row)) throw new Error(`D1_COLUMN_NOTFOUND: ${column}`);
+        return row[column];
+      };
+      if (property === "all" || property === "run") return async () => {
+        const result = await target[property]();
+        recordD1Result(result);
+        return result;
+      };
+      const value = Reflect.get(target, property, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    } });
+    originalStatements.set(wrapped, raw);
+    return wrapped;
+  }
+  const wrapped = new Proxy(database, { get(target, property) {
+    if (property === "prepare") return (sql: string) => statement(target.prepare(sql));
+    if (property === "batch") return async (statements: D1PreparedStatement[]) => {
+      const results = await target.batch(statements.map(s => originalStatements.get(s) ?? s));
+      results.forEach(recordD1Result);
+      return results;
+    };
+    const value = Reflect.get(target, property, target);
+    return typeof value === "function" ? value.bind(target) : value;
+  } });
+  meteredDatabases.set(database, wrapped);
+  meteredDatabases.set(wrapped, wrapped);
+  return wrapped;
+}
+function meteredEnvironment(env: Env): Env { return { ...env, DEVICE_DB: meterDatabase(env.DEVICE_DB) }; }
+
 type PcStatus = "online" | "offline" | "sleeping";
 type EventType =
   | "startup"
@@ -18,12 +73,24 @@ type NotificationPreferenceKey = "startup" | "shutdown" | "agentStop" | "sleep" 
 interface Env {
   DEVICE_DB: D1Database;
   SESSION_HUB: DurableObjectNamespace<AgentSessionHub>;
+  P2P_SESSION_HUB: DurableObjectNamespace<P2PSessionHub>;
   FILE_BUCKET?: R2Bucket;
   FIREBASE_PROJECT_ID?: string;
   FIREBASE_CLIENT_EMAIL?: string;
   FIREBASE_PRIVATE_KEY?: string;
   PAIRING_TTL_MINUTES?: string;
+  P2P_STUN_URLS?: string;
+  P2P_TURN_URLS?: string;
+  P2P_TURN_USERNAME?: string;
+  P2P_TURN_CREDENTIAL?: string;
 }
+
+const HEARTBEAT_WRITE_INTERVAL_MS = 120_000;
+const MAX_EVENT_PAYLOAD_JSON_BYTES = 4096;
+const COMMAND_RESULT_RETENTION_MS = 60 * 60 * 1000;
+const COMMAND_ROW_RETENTION_MS = 24 * 60 * 60 * 1000;
+const EVENT_RETENTION_MS = 24 * 60 * 60 * 1000;
+const NOTIFICATION_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
 interface PcRecord {
   id: string;
@@ -91,6 +158,9 @@ interface CommandRecord {
   updated_at: number;
   dispatched_at: number | null;
   completed_at: number | null;
+  expires_at: number | null;
+  lease_expires_at: number | null;
+  acked_at: number | null;
 }
 
 interface PcRegisterRequest {
@@ -131,6 +201,8 @@ interface QueueCommandRequest {
   pcId: string;
   type: string;
   payload?: Record<string, unknown>;
+  clientCommandId?: string;
+  expiresAt?: number;
 }
 
 interface ReserveFileRequest {
@@ -140,7 +212,7 @@ interface ReserveFileRequest {
 }
 
 interface AgentSocketEnvelope {
-  type: "agent-event" | "command-result" | "ping";
+  type: "agent-event" | "command-result" | "command-ack" | "ping";
   eventType?: EventType;
   payload?: Record<string, unknown>;
   commandId?: string;
@@ -154,6 +226,7 @@ interface PendingCommandMessage {
   commandType: string;
   payload: Record<string, unknown>;
   createdAt: number;
+  expiresAt?: number;
 }
 
 interface NotificationPayload {
@@ -174,6 +247,14 @@ interface FcmDispatchPayload {
   data: Record<string, string>;
 }
 
+/**
+ * Yalniz "startup" bildirimi aksiyon butonlari (Zorla Kapat + makrolar) tasidigi icin data-only gonderilmeli.
+ * Diger tipler `notification` alaniyla gonderilip sistem tarafindan garantili teslim edilir.
+ */
+function isStartupNotification(payload: FcmDispatchPayload): boolean {
+  return payload.data?.type === "startup";
+}
+
 interface TokenCache {
   token: string;
   expiresAt: number;
@@ -184,10 +265,19 @@ let schemaInitPromise: Promise<void> | null = null;
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
 const UNEXPECTED_DISCONNECT_GRACE_MS = 12_000;
-const ONLINE_STALE_AFTER_MS = 95_000;
+const ONLINE_STALE_AFTER_MS = 180_000;
 
 export default {
+  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    env = meteredEnvironment(env);
+    ctx.waitUntil((async () => {
+      await ensureDatabaseSchema(env);
+      await pruneDatabaseBestEffort(env);
+    })());
+  },
   async fetch(request: Request, env: Env): Promise<Response> {
+    observedRuntime.httpRequests++;
+    env = meteredEnvironment(env);
     try {
       const url = new URL(request.url);
 
@@ -198,11 +288,25 @@ export default {
           time: Date.now(),
           capabilities: {
             r2: Boolean(env.FILE_BUCKET),
+            p2p: Boolean(env.P2P_SESSION_HUB),
+            commandEvents: true,
           },
         });
       }
 
       await ensureDatabaseSchema(env);
+
+      if (request.method === "GET" && url.pathname === "/api/mobile/events") {
+        const owner = await requireOwner(env, request);
+        const pcId = url.searchParams.get("pcId")?.trim();
+        if (!pcId) throw new HttpError(400, "pcId query param is required.");
+        const pc = await queryFirst<PcRecord>(env.DEVICE_DB,
+          "SELECT * FROM pc_devices WHERE id = ?1 AND owner_id = ?2", pcId, owner.id);
+        if (!pc) throw new HttpError(404, "PC not found for this owner.");
+        if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") throw new HttpError(426, "WebSocket required.");
+        return env.SESSION_HUB.get(env.SESSION_HUB.idFromName(pcId)).fetch(
+          new Request(`https://session/internal/events?pcId=${encodeURIComponent(pcId)}&ownerId=${encodeURIComponent(owner.id)}`, request));
+      }
 
       if (request.method === "POST" && url.pathname === "/api/pc/register") {
         const body = await readJson<PcRegisterRequest>(request);
@@ -234,6 +338,15 @@ export default {
             "Agent session hub is unavailable. Durable Object migration or Worker config may be incomplete.",
           );
         }
+      }
+
+      if (request.method === "GET" && url.pathname === "/api/pc/p2p/connect") {
+        const agent = await requireAgent(env, request);
+        return handleP2PConnect(env, request, {
+          role: "pc",
+          pcId: agent.id,
+          ownerId: agent.owner_id,
+        });
       }
 
       if (request.method === "POST" && url.pathname === "/api/mobile/pair") {
@@ -295,6 +408,38 @@ export default {
         return handleUsageSummary(env, owner.id);
       }
 
+      if (request.method === "GET" && url.pathname === "/api/mobile/p2p/ice-servers") {
+        await requireOwner(env, request);
+        return json({
+          ok: true,
+          iceServers: buildP2PIceServers(env),
+        });
+      }
+
+      if (request.method === "GET" && url.pathname === "/api/mobile/p2p/connect") {
+        const owner = await requireOwner(env, request);
+        const pcId = url.searchParams.get("pcId")?.trim();
+        if (!pcId) {
+          throw new HttpError(400, "pcId query param is required.");
+        }
+
+        const pc = await queryFirst<PcRecord>(
+          env.DEVICE_DB,
+          "SELECT * FROM pc_devices WHERE id = ?1 AND owner_id = ?2",
+          pcId,
+          owner.id,
+        );
+        if (!pc) {
+          throw new HttpError(404, "PC not found for this owner.");
+        }
+
+        return handleP2PConnect(env, request, {
+          role: "mobile",
+          pcId: pc.id,
+          ownerId: owner.id,
+        });
+      }
+
       if (request.method === "POST" && url.pathname === "/api/mobile/pc/unpair") {
         const owner = await requireOwner(env, request);
         const body = await readJson<{ pcId: string }>(request);
@@ -332,15 +477,18 @@ export default {
 export class AgentSessionHub extends DurableObject<Env> {
   private pcId: string | null = null;
   private socket: WebSocket | null = null;
+  private lastHeartbeatWriteAt = 0;
 
   constructor(ctx: DurableObjectState, env: Env) {
-    super(ctx, env);
+    super(ctx, meteredEnvironment(env));
 
-    const existingSockets = this.ctx.getWebSockets();
+    const existingSockets = this.ctx.getWebSockets().filter(ws =>
+      (ws.deserializeAttachment() as { role?: string } | null)?.role !== "owner");
     if (existingSockets.length > 0) {
       this.socket = existingSockets[0];
-      const attachment = this.socket.deserializeAttachment() as { pcId?: string } | null;
+      const attachment = this.socket.deserializeAttachment() as { pcId?: string; lastHeartbeatWriteAt?: number } | null;
       this.pcId = attachment?.pcId ?? null;
+      this.lastHeartbeatWriteAt = attachment?.lastHeartbeatWriteAt ?? 0;
     }
   }
 
@@ -348,6 +496,31 @@ export class AgentSessionHub extends DurableObject<Env> {
     try {
       await ensureDatabaseSchema(this.env);
       const url = new URL(request.url);
+
+      if (url.pathname === "/internal/events") {
+        const pcId = url.searchParams.get("pcId");
+        const ownerId = url.searchParams.get("ownerId");
+        const pc = await queryFirst<PcRecord>(this.env.DEVICE_DB,
+          "SELECT * FROM pc_devices WHERE id = ?1 AND owner_id = ?2", pcId, ownerId);
+        if (!pc) throw new HttpError(404, "PC not found for this owner.");
+        const pair = new WebSocketPair();
+        this.ctx.acceptWebSocket(pair[1], ["owner"]);
+        pair[1].serializeAttachment({ role: "owner", pcId, ownerId });
+        return new Response(null, { status: 101, webSocket: pair[0] });
+      }
+      if (url.pathname === "/internal/event") {
+        const event = await readJson<Record<string, unknown>>(request);
+        for (const ws of this.ctx.getWebSockets("owner")) {
+          const attachment = ws.deserializeAttachment() as { pcId: string; ownerId: string };
+          const pc = await queryFirst<PcRecord>(this.env.DEVICE_DB,
+            "SELECT * FROM pc_devices WHERE id = ?1 AND owner_id = ?2", attachment.pcId, attachment.ownerId);
+          try {
+            if (pc) ws.send(JSON.stringify(event));
+            else ws.close(1008, "Pairing removed");
+          } catch { /* A disconnected subscriber must not affect delivery. */ }
+        }
+        return json({ ok: true });
+      }
 
       if (url.pathname === "/internal/connect") {
         const pcId = url.searchParams.get("pcId");
@@ -368,12 +541,14 @@ export class AgentSessionHub extends DurableObject<Env> {
         }
 
         this.ctx.acceptWebSocket(server);
-        server.serializeAttachment({ pcId });
+        this.lastHeartbeatWriteAt = Date.now();
+        server.serializeAttachment({ pcId, lastHeartbeatWriteAt: this.lastHeartbeatWriteAt });
         this.pcId = pcId;
         this.socket = server;
 
         await setPcStatus(this.env, pcId, "online", "online");
         await recordEvent(this.env, pcId, "online", { source: "websocket-connect" });
+        await this.ctx.storage.setAlarm(Date.now() + 5000);
         this.ctx.waitUntil(dispatchPendingCommands(this.env, pcId, server));
 
         return new Response(null, { status: 101, webSocket: client });
@@ -390,6 +565,7 @@ export class AgentSessionHub extends DurableObject<Env> {
           return json({ ok: false, status: "offline" }, 409);
         }
 
+        await this.ctx.storage.setAlarm(Date.now() + 5000);
         const dispatched = await dispatchPendingCommands(this.env, pcId, this.socket);
         return json({ ok: true, dispatched });
       }
@@ -402,8 +578,11 @@ export class AgentSessionHub extends DurableObject<Env> {
   }
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    observedRuntime.webSocketMessages++;
     try {
       await ensureDatabaseSchema(this.env);
+      if ((ws.deserializeAttachment() as { role?: string } | null)?.role === "owner") return;
+      if (ws !== this.socket) return;
       const text = typeof message === "string" ? message : new TextDecoder().decode(message);
       let payload: AgentSocketEnvelope;
 
@@ -423,10 +602,20 @@ export class AgentSessionHub extends DurableObject<Env> {
 
       switch (payload.type) {
         case "ping":
-          await setPcHeartbeat(this.env, pcId);
+          if (Date.now() - this.lastHeartbeatWriteAt >= HEARTBEAT_WRITE_INTERVAL_MS) {
+            this.lastHeartbeatWriteAt = await setPcHeartbeat(this.env, pcId);
+            ws.serializeAttachment({ pcId, lastHeartbeatWriteAt: this.lastHeartbeatWriteAt });
+          }
           break;
         case "agent-event":
           await handleAgentEvent(this.env, pcId, payload.eventType ?? "manual-refresh", payload.payload ?? {});
+          break;
+        case "command-ack":
+          if (payload.commandId) {
+            await this.env.DEVICE_DB.prepare(`UPDATE commands SET acked_at = ?1,
+              lease_expires_at = expires_at WHERE id = ?2 AND pc_id = ?3 AND status = 'dispatched' AND acked_at IS NULL`)
+              .bind(Date.now(), payload.commandId, pcId).run();
+          }
           break;
         case "command-result":
           if (!payload.commandId) {
@@ -450,8 +639,24 @@ export class AgentSessionHub extends DurableObject<Env> {
     }
   }
 
+  async alarm(): Promise<void> {
+    await ensureDatabaseSchema(this.env);
+    if (!this.pcId || !this.socket) return;
+    // Persist the next retry before I/O, so an exception cannot strand a lease.
+    await this.ctx.storage.setAlarm(Date.now() + 5000);
+    await dispatchPendingCommands(this.env, this.pcId, this.socket);
+    const pending = await queryFirst<{ next_due: number | null }>(this.env.DEVICE_DB,
+      `SELECT MIN(CASE WHEN status = 'queued' THEN ?2
+        WHEN acked_at IS NOT NULL THEN expires_at
+        ELSE MIN(COALESCE(lease_expires_at, ?2), expires_at) END) AS next_due
+        FROM commands WHERE pc_id = ?1 AND status IN ('queued','dispatched')`, this.pcId, Date.now() + 1000);
+    if (pending?.next_due == null) await this.ctx.storage.deleteAlarm();
+    else await this.ctx.storage.setAlarm(Math.max(Date.now() + 1000, pending.next_due));
+  }
+
   async webSocketClose(ws: WebSocket): Promise<void> {
     try {
+      ws.close(1000, "Session closed");
       await ensureDatabaseSchema(this.env);
       const attachment = ws.deserializeAttachment() as { pcId?: string } | null;
       const pcId = attachment?.pcId ?? this.pcId;
@@ -524,6 +729,186 @@ export class AgentSessionHub extends DurableObject<Env> {
       preferenceKey: "offline",
     });
   }
+}
+
+type P2PRole = "pc" | "mobile";
+
+interface P2PConnectContext {
+  role: P2PRole;
+  pcId: string;
+  ownerId: string | null;
+}
+
+export class P2PSessionHub extends DurableObject<Env> {
+  private mobileSocket: WebSocket | null = null;
+  private pcSocket: WebSocket | null = null;
+  private sessionId: string | null = null;
+  private pcId: string | null = null;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, meteredEnvironment(env));
+
+    for (const socket of this.ctx.getWebSockets()) {
+      const attachment = socket.deserializeAttachment() as { role?: P2PRole; sessionId?: string; pcId?: string } | null;
+      if (attachment?.role === "mobile") {
+        this.mobileSocket = socket;
+      } else if (attachment?.role === "pc") {
+        this.pcSocket = socket;
+      }
+      this.sessionId = attachment?.sessionId ?? this.sessionId;
+      this.pcId = attachment?.pcId ?? this.pcId;
+    }
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    try {
+      const url = new URL(request.url);
+      if (url.pathname !== "/internal/p2p/connect") {
+        return json({ ok: false, error: "Not found" }, 404);
+      }
+
+      const role = url.searchParams.get("role") as P2PRole | null;
+      const pcId = url.searchParams.get("pcId")?.trim();
+      const ownerId = url.searchParams.get("ownerId")?.trim() || null;
+      const sessionId = url.searchParams.get("sessionId")?.trim();
+      const feature = url.searchParams.get("feature")?.trim() || "unknown";
+
+      if (role !== "pc" && role !== "mobile") {
+        throw new HttpError(400, "role must be pc or mobile.");
+      }
+      if (!pcId || !sessionId) {
+        throw new HttpError(400, "pcId and sessionId are required.");
+      }
+
+      const pair = new WebSocketPair();
+      const client = pair[0];
+      const server = pair[1];
+      const previous = role === "mobile" ? this.mobileSocket : this.pcSocket;
+      if (previous) {
+        try {
+          previous.close(1012, "Superseded by a newer P2P endpoint");
+        } catch {
+          // Ignore close failures.
+        }
+      }
+
+      this.ctx.acceptWebSocket(server);
+      server.serializeAttachment({
+        role,
+        pcId,
+        ownerId,
+        sessionId,
+        feature,
+        connectedAt: Date.now(),
+      });
+
+      this.sessionId = sessionId;
+      this.pcId = pcId;
+      if (role === "mobile") {
+        this.mobileSocket = server;
+      } else {
+        this.pcSocket = server;
+      }
+
+      server.send(JSON.stringify({ type: "welcome", role, sessionId, feature }));
+      this.notifyPeerState();
+
+      return new Response(null, { status: 101, webSocket: client });
+    } catch (error) {
+      console.error("P2PSessionHub.fetch failed", error);
+      return toErrorResponse(error);
+    }
+  }
+
+  async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    observedRuntime.webSocketMessages++;
+    const attachment = ws.deserializeAttachment() as { role?: P2PRole } | null;
+    const target = attachment?.role === "mobile" ? this.pcSocket : this.mobileSocket;
+    if (!target) {
+      ws.send(JSON.stringify({ type: "waiting-for-peer" }));
+      return;
+    }
+
+    try {
+      target.send(message);
+    } catch {
+      try {
+        ws.send(JSON.stringify({ type: "peer-unavailable" }));
+      } catch {
+        // Ignore send failures.
+      }
+    }
+  }
+
+  async webSocketClose(ws: WebSocket): Promise<void> {
+    const attachment = ws.deserializeAttachment() as { role?: P2PRole } | null;
+    if (attachment?.role === "mobile" && ws === this.mobileSocket) {
+      this.mobileSocket = null;
+      this.pcSocket?.send(JSON.stringify({ type: "peer-left", role: "mobile" }));
+    } else if (attachment?.role === "pc" && ws === this.pcSocket) {
+      this.pcSocket = null;
+      this.mobileSocket?.send(JSON.stringify({ type: "peer-left", role: "pc" }));
+    }
+  }
+
+  private notifyPeerState(): void {
+    if (this.mobileSocket && this.pcSocket) {
+      const payload = JSON.stringify({ type: "ready", sessionId: this.sessionId, pcId: this.pcId });
+      this.mobileSocket.send(payload);
+      this.pcSocket.send(payload);
+      return;
+    }
+
+    const waitingPayload = JSON.stringify({ type: "waiting-for-peer" });
+    this.mobileSocket?.send(waitingPayload);
+    this.pcSocket?.send(waitingPayload);
+  }
+}
+
+async function handleP2PConnect(env: Env, request: Request, context: P2PConnectContext): Promise<Response> {
+  const url = new URL(request.url);
+  const sessionId = url.searchParams.get("sessionId")?.trim();
+  const feature = url.searchParams.get("feature")?.trim() || "unknown";
+  if (!sessionId) {
+    throw new HttpError(400, "sessionId query param is required.");
+  }
+  if (!env.P2P_SESSION_HUB) {
+    throw new HttpError(503, "P2P session hub is unavailable. Durable Object migration or Worker config may be incomplete.");
+  }
+
+  const id = env.P2P_SESSION_HUB.idFromName(`${context.pcId}:${sessionId}`);
+  const stub = env.P2P_SESSION_HUB.get(id);
+  const upstream = new Request(
+    `https://internal/internal/p2p/connect?role=${encodeURIComponent(context.role)}&pcId=${encodeURIComponent(context.pcId)}&ownerId=${encodeURIComponent(context.ownerId ?? "")}&sessionId=${encodeURIComponent(sessionId)}&feature=${encodeURIComponent(feature)}`,
+    { headers: request.headers },
+  );
+
+  return stub.fetch(upstream);
+}
+
+function buildP2PIceServers(env: Env): Array<Record<string, unknown>> {
+  const stunUrls = parseDelimitedUrls(env.P2P_STUN_URLS).length > 0
+    ? parseDelimitedUrls(env.P2P_STUN_URLS)
+    : ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"];
+
+  const servers: Array<Record<string, unknown>> = stunUrls.map((url) => ({ urls: [url] }));
+  const turnUrls = parseDelimitedUrls(env.P2P_TURN_URLS);
+  if (turnUrls.length > 0 && env.P2P_TURN_USERNAME && env.P2P_TURN_CREDENTIAL) {
+    servers.push({
+      urls: turnUrls,
+      username: env.P2P_TURN_USERNAME,
+      credential: env.P2P_TURN_CREDENTIAL,
+    });
+  }
+
+  return servers;
+}
+
+function parseDelimitedUrls(value: string | null | undefined): string[] {
+  return (value ?? "")
+    .split(/[,\n\r]+/)
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0);
 }
 
 async function handlePcRegister(env: Env, request: Request, body: PcRegisterRequest): Promise<Response> {
@@ -1022,7 +1407,7 @@ async function handleListPcs(env: Env, ownerId: string): Promise<Response> {
 
 async function handleUsageSummary(env: Env, ownerId: string): Promise<Response> {
   const windowStart = Date.now() - 24 * 60 * 60 * 1000;
-  const requestBudget = 100_000;
+  const requestBudget = null;
 
   const commandStats =
     (await env.DEVICE_DB
@@ -1062,8 +1447,8 @@ async function handleUsageSummary(env: Env, ownerId: string): Promise<Response> 
       .bind(ownerId, windowStart)
       .first<{ event_count: number | string | null }>()) ?? { event_count: 0 };
 
-  const approxRequestsUsed = toInt(commandStats.command_count) + toInt(eventStats.event_count);
-  const approxRequestsRemaining = Math.max(0, requestBudget - approxRequestsUsed);
+  const approxRequestsUsed = null;
+  const approxRequestsRemaining = null;
   const approxTransferredBytes = Math.max(0, toInt(commandStats.transferred_bytes));
 
   return json({
@@ -1074,8 +1459,11 @@ async function handleUsageSummary(env: Env, ownerId: string): Promise<Response> 
       approxRequestsUsed,
       approxRequestsRemaining,
       approxTransferredBytes,
+      metrics: { httpRequests: null, webSocketMessages: null, d1RowsRead: null, d1RowsWritten: null },
+      observed: { scope: "current-isolate", ...observedRuntime },
+      approximateUsage: { retainedCommands: toInt(commandStats.command_count), retainedEvents: toInt(eventStats.event_count), transferredBytes: approxTransferredBytes },
       note:
-        "Request sayisi yaklasiktir. Veri tarafinda R2 icin sabit gunluk veri limiti yok; gosterilen sayi son 24 saatte aktardigin tahmini veridir.",
+        "HTTP, WebSocket ve D1 hesap olcumleri mevcut degil. Kayit sayilari HTTP istegi veya kalan kota degildir. Bayt toplami budanmis sonuclar nedeniyle eksik olabilir.",
     },
   });
 }
@@ -1151,15 +1539,52 @@ async function handleQueueCommand(env: Env, ownerId: string, body: QueueCommandR
   }
 
   const now = Date.now();
-  const commandId = createId("cmd");
+  const clientCommandKey = normalizeClientCommandId(body.clientCommandId);
+  if (body.expiresAt !== undefined && (!Number.isSafeInteger(body.expiresAt) || body.expiresAt < 0)) {
+    throw new HttpError(400, "expiresAt must be epoch milliseconds.");
+  }
+  const expiresAt = body.expiresAt ?? now + commandTtlMs(body.type.trim());
+  const commandId = clientCommandKey
+    ? `cmd_${(await sha256Hex(`${ownerId}:${pc.id}:${clientCommandKey}`)).slice(0, 32)}`
+    : createId("cmd");
   const payloadJson = JSON.stringify(body.payload ?? {});
+
+  const existingCommand = await queryFirst<CommandRecord>(
+    env.DEVICE_DB,
+    "SELECT * FROM commands WHERE id = ?1 AND pc_id = ?2 AND owner_id = ?3",
+    commandId,
+    pc.id,
+    ownerId,
+  );
+  if (existingCommand) {
+    if (existingCommand.status === "queued" || existingCommand.status === "dispatched") {
+      const id = env.SESSION_HUB.idFromName(pc.id);
+      const stub = env.SESSION_HUB.get(id);
+      try {
+        await stub.fetch("https://session/internal/dispatch", {
+          method: "POST",
+          body: JSON.stringify({ pcId: pc.id }),
+        });
+      } catch {
+        // The queued command is still durable; reconnecting agent will pick it up later.
+      }
+    }
+
+    return json({
+      ok: true,
+      commandId: existingCommand.id,
+      status: existingCommand.status,
+      deduplicated: true,
+    });
+  }
 
   await env.DEVICE_DB
     .prepare(
-      `INSERT INTO commands (id, pc_id, owner_id, type, payload_json, status, result_json, created_at, updated_at, dispatched_at, completed_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, 'queued', NULL, ?6, ?6, NULL, NULL)`,
+      `INSERT INTO commands (id, pc_id, owner_id, type, payload_json, status, result_json, created_at, updated_at, dispatched_at, completed_at, expires_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, 'queued', NULL, ?6, ?6, NULL, NULL, ?7)
+       ON CONFLICT(id) DO NOTHING`,
     )
-    .bind(commandId, pc.id, ownerId, body.type.trim(), payloadJson, now)
+    .bind(commandId, pc.id, ownerId, body.type.trim(), payloadJson, now, expiresAt)
     .run();
 
   const id = env.SESSION_HUB.idFromName(pc.id);
@@ -1212,6 +1637,8 @@ async function handleGetCommand(env: Env, ownerId: string, commandId: string): P
       updatedAt: command.updated_at,
       dispatchedAt: command.dispatched_at,
       completedAt: command.completed_at,
+      expiresAt: command.expires_at,
+      ackedAt: command.acked_at,
     },
   });
 }
@@ -1304,37 +1731,32 @@ async function handleAgentEvent(env: Env, pcId: string, eventType: EventType, pa
 }
 
 async function dispatchPendingCommands(env: Env, pcId: string, socket: WebSocket): Promise<number> {
-  const pending = await queryAll<CommandRecord>(
-    env.DEVICE_DB,
-    `SELECT * FROM commands
-     WHERE pc_id = ?1 AND status = 'queued'
-     ORDER BY created_at ASC
-     LIMIT 25`,
-    pcId,
-  );
-
-  if (pending.length === 0) {
-    return 0;
-  }
-
   let dispatched = 0;
-  for (const command of pending) {
-    const message: PendingCommandMessage = {
-      type: "command",
-      commandId: command.id,
-      commandType: command.type,
-      payload: safeJsonParse<Record<string, unknown>>(command.payload_json, {}),
-      createdAt: command.created_at,
-    };
-
-    socket.send(JSON.stringify(message));
-
-    await env.DEVICE_DB
-      .prepare("UPDATE commands SET status = 'dispatched', dispatched_at = ?1, updated_at = ?1 WHERE id = ?2")
-      .bind(Date.now(), command.id)
-      .run();
-
-    dispatched += 1;
+  await backfillCommandDeadlines(env, pcId);
+  await expireCommands(env, pcId);
+  // Bound each invocation; the durable delivery alarm continues larger queues.
+  for (let batch = 0; batch < 4; batch++) {
+    const now = Date.now();
+    const pending = await queryAll<CommandRecord>(env.DEVICE_DB, `UPDATE commands SET status = 'dispatched',
+      dispatched_at = COALESCE(dispatched_at, ?2), updated_at = ?2,
+      lease_expires_at = MIN(?2 + 5000, expires_at)
+      WHERE id IN (SELECT id FROM commands WHERE pc_id = ?1 AND expires_at > ?2
+        AND (status = 'queued' OR (status = 'dispatched' AND acked_at IS NULL AND lease_expires_at <= ?2))
+        ORDER BY created_at, id LIMIT 25) RETURNING *`, pcId, now);
+    if (!pending.length) break;
+    pending.sort((a, b) => a.created_at - b.created_at || a.id.localeCompare(b.id));
+    for (const command of pending) {
+      const message: PendingCommandMessage = {
+        type: "command",
+        commandId: command.id,
+        commandType: command.type,
+        payload: safeJsonParse<Record<string, unknown>>(command.payload_json, {}),
+        createdAt: command.created_at,
+        expiresAt: command.expires_at!,
+      };
+      socket.send(JSON.stringify(message));
+      dispatched += 1;
+    }
   }
 
   return dispatched;
@@ -1353,16 +1775,136 @@ async function completeCommand(
   if (!record) {
     return;
   }
+  if (record.expires_at !== null && record.expires_at <= now) {
+    await expireCommands(env, pcId);
+    return;
+  }
 
   const result = { success, error: error ?? null, payload };
-  await env.DEVICE_DB
-    .prepare("UPDATE commands SET status = ?1, result_json = ?2, completed_at = ?3, updated_at = ?3 WHERE id = ?4")
-    .bind(success ? "completed" : "failed", JSON.stringify(result), now, commandId)
-    .run();
+  const persisted = await env.DEVICE_DB
+      .prepare(`UPDATE commands SET status = ?1, result_json = ?2, completed_at = ?3, updated_at = ?3,
+        lease_expires_at = NULL WHERE id = ?4 AND pc_id = ?5 AND status IN ('queued','dispatched')
+        AND (expires_at IS NULL OR expires_at > ?3)`)
+      .bind(success ? "completed" : "failed", JSON.stringify(result), now, commandId, pcId)
+      .run();
+  if (!persisted.meta.changes) return;
+  // Independent best-effort effects must never rewrite a committed terminal result.
+  const effects = await Promise.allSettled([
+    recordEvent(env, pcId, "command-result", summarizeCommandResultForEvent(commandId, result)),
+    publishPcEvent(env, pcId, { type: "command-updated", commandId }),
+    ...(!success ? [notifyCommandFailure(env, record.owner_id, pcId, record.type, error, summarizePayloadForStorage(payload))] : []),
+  ]);
+  for (const effect of effects) if (effect.status === "rejected") console.error("Command side effect failed", effect.reason);
+}
 
-  await recordEvent(env, pcId, "command-result", { commandId, ...result });
-  if (!success) {
-    await notifyCommandFailure(env, record.owner_id, pcId, record.type, error, payload);
+function commandTtlMs(type: string): number {
+  if (/input|mouse|keyboard|key-press|key-down|key-up|scroll|click|type-text/i.test(type)) return 5000;
+  if (type === "p2p-start") return 30000;
+  if (/file|upload|download/i.test(type)) return 30 * 60 * 1000;
+  return 60000;
+}
+
+async function backfillCommandDeadlines(env: Env, pcId?: string): Promise<void> {
+  await env.DEVICE_DB.prepare(`UPDATE commands SET expires_at = created_at + CASE
+      WHEN type LIKE 'input-%' THEN 5000
+      WHEN type = 'p2p-start' THEN 30000
+      WHEN type LIKE '%file%' OR type LIKE '%upload%' OR type LIKE '%download%' THEN 1800000
+      ELSE 60000 END, lease_expires_at = COALESCE(lease_expires_at, 0)
+    WHERE id IN (SELECT id FROM commands WHERE expires_at IS NULL AND status IN ('queued','dispatched')
+      ${pcId ? "AND pc_id = ?1" : ""} ORDER BY created_at LIMIT 100)`)
+    .bind(...(pcId ? [pcId] : [])).run();
+}
+
+async function publishPcEvent(env: Env, pcId: string, event: Record<string, unknown>): Promise<void> {
+  try {
+    await env.SESSION_HUB.get(env.SESSION_HUB.idFromName(pcId)).fetch("https://session/internal/event", {
+      method: "POST", body: JSON.stringify(event),
+    });
+  } catch (error) { console.error("PC event delivery failed", error); }
+}
+
+async function expireCommands(env: Env, pcId?: string): Promise<void> {
+  const expired = await queryAll<CommandRecord>(env.DEVICE_DB, `UPDATE commands SET status = 'expired',
+    completed_at = ?1, updated_at = ?1, lease_expires_at = NULL,
+    result_json = '{"success":false,"error":"Command expired","payload":{}}'
+    WHERE id IN (SELECT id FROM commands WHERE status IN ('queued','dispatched')
+      AND expires_at <= ?1 ${pcId ? "AND pc_id = ?2" : ""} ORDER BY expires_at LIMIT 100)
+    RETURNING *`, ...[Date.now(), ...(pcId ? [pcId] : [])]);
+  for (const command of expired) await publishPcEvent(env, command.pc_id, { type: "command-updated", commandId: command.id });
+}
+
+function summarizeCommandResultForEvent(
+  commandId: string,
+  result: { success: boolean; error: string | null; payload: Record<string, unknown> },
+): Record<string, unknown> {
+  return {
+    commandId,
+    success: result.success,
+    error: result.error,
+    payload: summarizePayloadForStorage(result.payload),
+  };
+}
+
+function summarizePayloadForStorage(payload: Record<string, unknown>): Record<string, unknown> {
+  const json = JSON.stringify(payload ?? {});
+  if (new TextEncoder().encode(json).length <= MAX_EVENT_PAYLOAD_JSON_BYTES) {
+    return payload ?? {};
+  }
+
+  return {
+    omitted: true,
+    sizeBytes: new TextEncoder().encode(json).length,
+    keys: Object.keys(payload ?? {}),
+  };
+}
+
+async function pruneDatabaseBestEffort(env: Env): Promise<void> {
+  const now = Date.now();
+  const resultRetentionCutoff = now - COMMAND_RESULT_RETENTION_MS;
+  const commandRowRetentionCutoff = now - COMMAND_ROW_RETENTION_MS;
+  const eventRetentionCutoff = now - EVENT_RETENTION_MS;
+  const notificationRetentionCutoff = now - NOTIFICATION_RETENTION_MS;
+
+  try {
+    const acquired = await env.DEVICE_DB.prepare(`INSERT INTO maintenance_state(id, next_run_at) VALUES ('global', ?1)
+      ON CONFLICT(id) DO UPDATE SET next_run_at = excluded.next_run_at WHERE maintenance_state.next_run_at <= ?2`)
+      .bind(now + 10 * 60_000, now).run();
+    if (!acquired.meta.changes) return;
+    await backfillCommandDeadlines(env);
+    await expireCommands(env);
+    await env.DEVICE_DB.batch([
+      env.DEVICE_DB
+        .prepare(
+          `UPDATE commands
+           SET result_json = json_object(
+             'success', CASE WHEN status = 'completed' THEN 1 ELSE 0 END,
+             'error', CASE WHEN status = 'completed' THEN NULL ELSE 'Eski komut sonucu otomatik bakimda budandi.' END,
+             'payload', json_object('pruned', 1, 'reason', 'automatic-db-maintenance', 'type', type)
+           )
+           WHERE id IN (SELECT id FROM commands WHERE result_json IS NOT NULL
+             AND completed_at IS NOT NULL
+             AND completed_at < ?1
+             -- KRITIK: zaten budanmis satirlari TEKRAR yazma. Bu kosul olmadan her bakim ayni eski
+             -- satirlari yeniden guncelliyordu (idempotent degil) -> gunde 178k+ gereksiz yazma ->
+             -- D1 gunluk yazma limiti asiliyordu. pruned isaretini disla, sorgu idempotent olsun.
+             AND json_extract(result_json, '$.payload.pruned') IS NULL ORDER BY completed_at LIMIT 10)`,
+        )
+        .bind(resultRetentionCutoff),
+      env.DEVICE_DB
+        .prepare("DELETE FROM events WHERE id IN (SELECT id FROM events WHERE type = 'command-result' AND created_at < ?1 ORDER BY created_at LIMIT 10)")
+        .bind(resultRetentionCutoff),
+      env.DEVICE_DB
+        .prepare("DELETE FROM events WHERE id IN (SELECT id FROM events WHERE created_at < ?1 ORDER BY created_at LIMIT 10)")
+        .bind(eventRetentionCutoff),
+      env.DEVICE_DB
+        .prepare("DELETE FROM commands WHERE id IN (SELECT id FROM commands WHERE created_at < ?1 AND status IN ('completed', 'failed', 'cancelled', 'expired') ORDER BY created_at LIMIT 10)")
+        .bind(commandRowRetentionCutoff),
+      env.DEVICE_DB
+        .prepare("DELETE FROM owner_notifications WHERE id IN (SELECT id FROM owner_notifications WHERE created_at < ?1 AND is_read = 1 ORDER BY created_at LIMIT 10)")
+        .bind(notificationRetentionCutoff),
+    ]);
+  } catch (error) {
+    console.error("Database maintenance failed", error);
   }
 }
 
@@ -1372,14 +1914,20 @@ async function setPcStatus(env: Env, pcId: string, status: PcStatus, eventType: 
     .prepare("UPDATE pc_devices SET status = ?1, last_seen_at = ?2, last_event_type = ?3, updated_at = ?2 WHERE id = ?4")
     .bind(status, now, eventType, pcId)
     .run();
+  await publishPcEvent(env, pcId, { type: "pc-state", pcId });
 }
 
-async function setPcHeartbeat(env: Env, pcId: string, eventType = "heartbeat"): Promise<void> {
+async function setPcHeartbeat(env: Env, pcId: string, eventType = "heartbeat"): Promise<number> {
   const now = Date.now();
-  await env.DEVICE_DB
-    .prepare("UPDATE pc_devices SET last_seen_at = ?1, last_event_type = ?2, updated_at = ?1 WHERE id = ?3")
-    .bind(now, eventType, pcId)
-    .run();
+  const written = await env.DEVICE_DB
+    .prepare(`UPDATE pc_devices SET last_seen_at = ?1, last_event_type = ?2, updated_at = ?1
+      WHERE id = ?3 AND (last_seen_at IS NULL OR last_seen_at <= ?4) RETURNING last_seen_at`)
+    .bind(now, eventType, pcId, now - HEARTBEAT_WRITE_INTERVAL_MS)
+    .first<{ last_seen_at: number }>();
+  if (written) return written.last_seen_at;
+  const current = await queryFirst<{ last_seen_at: number | null }>(env.DEVICE_DB,
+    "SELECT last_seen_at FROM pc_devices WHERE id = ?1", pcId);
+  return current?.last_seen_at ?? 0;
 }
 
 async function recordEvent(env: Env, pcId: string, type: EventType | string, payload: Record<string, unknown>): Promise<void> {
@@ -1587,8 +2135,24 @@ async function sendFcmToOwnerDevices(env: Env, ownerId: string, payload: FcmDisp
           body: JSON.stringify({
             message: {
               token: device.fcm_token,
-              ...(payload.notification ? { notification: payload.notification } : {}),
-              data: payload.data,
+              // HIBRIT teslim stratejisi:
+              // - "startup" ("PC acildi") bildirimi AKSIYON BUTONLARI (Zorla Kapat + makrolar) icerir. Butonlarin
+              //   arka planda gorunmesi icin uygulamanin onMessageReceived'i CAGIRILMASI sart; bu yuzden bu tip
+              //   VERI-YALNIZ (data-only) gonderilir (`notification` alani yok). title/body data icine tasinir.
+              // - Diger tum tipler (offline, agent-stop, shutdown, sleep, wake, command-failed) butona ihtiyac
+              //   duymaz; bunlarda `notification` alani BIRAKILIR. Boylece uygulama arka planda/derin Doze'da
+              //   veya OS tarafindan durdurulmus olsa bile sistem bildirimi cekmeceye GARANTILI koyar. Data-only
+              //   olsaydi bu bildirimler uygulama uyandirilamadiginda kacabiliyordu.
+              ...(isStartupNotification(payload)
+                ? {}
+                : payload.notification
+                  ? { notification: payload.notification }
+                  : {}),
+              data: {
+                ...payload.data,
+                ...(payload.notification?.title ? { title: payload.notification.title } : {}),
+                ...(payload.notification?.body ? { body: payload.notification.body } : {}),
+              },
               android: {
                 priority: "high",
               },
@@ -1954,6 +2518,11 @@ function createId(prefix: string): string {
   return `${prefix}_${crypto.randomUUID().replace(/-/g, "")}`;
 }
 
+function normalizeClientCommandId(value: string | undefined): string | null {
+  const normalized = value?.trim().replace(/[^A-Za-z0-9_-]/g, "").slice(0, 96) ?? "";
+  return normalized.length > 0 ? normalized : null;
+}
+
 function ensureString(value: string | undefined, field: string): void {
   if (!value || !value.trim()) {
     throw new HttpError(400, `${field} is required.`);
@@ -2011,6 +2580,7 @@ async function ensureDatabaseSchema(env: Env): Promise<void> {
 
 async function applyDatabaseSchema(env: Env): Promise<void> {
   await env.DEVICE_DB.batch([
+    env.DEVICE_DB.prepare("CREATE TABLE IF NOT EXISTS maintenance_state (id TEXT PRIMARY KEY, next_run_at INTEGER NOT NULL)"),
     env.DEVICE_DB.prepare(
       `CREATE TABLE IF NOT EXISTS owners (
         id TEXT PRIMARY KEY,
@@ -2121,6 +2691,28 @@ async function applyDatabaseSchema(env: Env): Promise<void> {
     env.DEVICE_DB.prepare(
       "CREATE INDEX IF NOT EXISTS idx_owner_notifications_owner_read ON owner_notifications (owner_id, is_read, created_at DESC)",
     ),
+  ]);
+  // PRAGMA guards support databases created by both historical SQL migrations
+  // and runtime initialization. Recheck after a competing isolate's ALTER.
+  for (const column of ["expires_at", "lease_expires_at", "acked_at"]) {
+    const columns = await queryAll<{ name: string }>(env.DEVICE_DB, "PRAGMA table_info(commands)");
+    if (columns.some(c => c.name === column)) continue;
+    try { await env.DEVICE_DB.prepare(`ALTER TABLE commands ADD COLUMN ${column} INTEGER`).run(); }
+    catch (error) {
+      const current = await queryAll<{ name: string }>(env.DEVICE_DB, "PRAGMA table_info(commands)");
+      if (!current.some(c => c.name === column)) throw error;
+    }
+  }
+  await env.DEVICE_DB.batch([
+    env.DEVICE_DB.prepare("CREATE INDEX IF NOT EXISTS idx_commands_expiry ON commands(expires_at) WHERE status IN ('queued','dispatched')"),
+    env.DEVICE_DB.prepare("CREATE INDEX IF NOT EXISTS idx_commands_legacy ON commands(created_at) WHERE expires_at IS NULL AND status IN ('queued','dispatched')"),
+    env.DEVICE_DB.prepare("CREATE INDEX IF NOT EXISTS idx_commands_lease ON commands(pc_id, status, lease_expires_at)"),
+    env.DEVICE_DB.prepare("CREATE INDEX IF NOT EXISTS idx_commands_completed ON commands(completed_at) WHERE result_json IS NOT NULL AND json_extract(result_json, '$.payload.pruned') IS NULL"),
+    env.DEVICE_DB.prepare("CREATE INDEX IF NOT EXISTS idx_commands_retention ON commands(created_at) WHERE status IN ('completed','failed','cancelled','expired')"),
+    env.DEVICE_DB.prepare("CREATE INDEX IF NOT EXISTS idx_events_retention ON events(created_at)"),
+    env.DEVICE_DB.prepare("CREATE INDEX IF NOT EXISTS idx_events_type_retention ON events(type, created_at)"),
+    env.DEVICE_DB.prepare("CREATE INDEX IF NOT EXISTS idx_notifications_retention ON owner_notifications(created_at) WHERE is_read = 1"),
+    env.DEVICE_DB.prepare("CREATE INDEX IF NOT EXISTS idx_commands_owner_created ON commands(owner_id, created_at)"),
   ]);
 }
 

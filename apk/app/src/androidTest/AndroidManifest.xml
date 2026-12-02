@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- The app's Gradle default names androidx, which is not a dependency here. -->
+    <instrumentation
+        android:name="androidx.test.runner.AndroidJUnitRunner"
+        tools:node="remove" />
+    <instrumentation
+        android:name="com.uzaktanbildirim.mobile.PreviewRecorderInstrumentation"
+        android:targetPackage="com.uzaktanbildirim.mobile"
+        android:functionalTest="true"
+        android:handleProfiling="false" />
+</manifest>

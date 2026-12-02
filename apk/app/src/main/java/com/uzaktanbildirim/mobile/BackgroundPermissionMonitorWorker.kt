@@ -31,12 +31,15 @@ class BackgroundPermissionMonitorWorker(
 
         if (!isGranted) {
             notifyPermissionMissing()
+        } else {
+            applicationContext.getSystemService<NotificationManager>()?.cancel(NOTIFICATION_ID)
         }
 
         return Result.success()
     }
 
     private fun notifyPermissionMissing() {
+        if (!NotificationWorkFeedback.canNotify(applicationContext)) return
         val manager = applicationContext.getSystemService<NotificationManager>() ?: return
         ensureChannel(manager)
 
@@ -54,14 +57,18 @@ class BackgroundPermissionMonitorWorker(
 
         val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_app_brand_logo_v2_mono)
-            .setContentTitle("Check background permission")
-            .setContentText("If battery optimization is enabled, notifications, the live connection, and clipboard updates from the PC may become less reliable.")
+            .setContentTitle("Arka plan izni kontrol edilmeli")
+            .setContentText("Batarya optimizasyonu aciksa bildirimler, canli baglanti ve PC'den gelen pano zayiflayabilir.")
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
             .build()
 
-        manager.notify(NOTIFICATION_ID, notification)
+        try {
+            manager.notify(NOTIFICATION_ID, notification)
+        } catch (error: SecurityException) {
+            NotificationWorkFeedback.error(applicationContext, "Arka plan izin bildirimi gosterilemedi.", error)
+        }
     }
 
     private fun ensureChannel(manager: NotificationManager) {
@@ -91,11 +98,12 @@ class BackgroundPermissionMonitorWorker(
                 )
                 .build()
 
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            val operation = WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 UNIQUE_WORK_NAME,
                 ExistingPeriodicWorkPolicy.UPDATE,
                 request,
             )
+            NotificationWorkFeedback.observeEnqueue(context.applicationContext, operation)
         }
 
         fun isBackgroundPermissionGranted(context: Context): Boolean {

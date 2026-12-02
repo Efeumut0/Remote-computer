@@ -1,40 +1,40 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
+    <item android:width="24dp" android:height="24dp">
         <shape android:shape="rectangle">
-            <corners android:radius="10dp" />
+            <corners android:radius="6dp" />
             <solid android:color="#243042" />
         </shape>
     </item>
 
     <item
-        android:bottom="8dp"
-        android:left="6dp"
-        android:right="6dp"
-        android:top="6dp">
+        android:bottom="7dp"
+        android:left="5dp"
+        android:right="5dp"
+        android:top="5dp">
         <shape android:shape="rectangle">
-            <corners android:radius="5dp" />
+            <corners android:radius="3dp" />
             <solid android:color="#E5E7EB" />
         </shape>
     </item>
 
     <item
-        android:bottom="10dp"
-        android:left="9dp"
-        android:right="9dp"
-        android:top="9dp">
+        android:bottom="11dp"
+        android:left="8dp"
+        android:right="8dp"
+        android:top="8dp">
         <shape android:shape="rectangle">
-            <corners android:radius="3dp" />
+            <corners android:radius="2dp" />
             <solid android:color="#9CA3AF" />
         </shape>
     </item>
 
     <item
-        android:bottom="5dp"
-        android:left="13dp"
-        android:right="13dp"
-        android:top="19dp">
+        android:bottom="4dp"
+        android:left="10dp"
+        android:right="10dp"
+        android:top="18dp">
         <shape android:shape="rectangle">
-            <corners android:radius="2dp" />
+            <corners android:radius="1dp" />
             <solid android:color="#E5E7EB" />
         </shape>
     </item>

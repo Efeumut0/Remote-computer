@@ -27,10 +27,10 @@
                 android:layout_width="@dimen/header_logo_size"
                 android:layout_height="@dimen/header_logo_size"
                 android:background="@drawable/bg_header_logo_frame"
-                android:contentDescription="Remote Notification logo"
+                android:contentDescription="Uzaktan Bildirim logosu"
                 android:padding="2dp"
-                android:scaleType="centerCrop"
-                android:src="@drawable/ic_app_brand_logo_v2"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_app_brand_logo_v3"
                 app:shapeAppearanceOverlay="@style/ShapeAppearance.RemoteControlApp.HeaderLogo"
                 app:strokeColor="#34FFFFFF"
                 app:strokeWidth="1dp" />
@@ -45,7 +45,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Remote Control"
+                    android:text="Uzaktan Kontrol"
                     android:textColor="@color/text_primary"
                     android:textSize="28sp"
                     android:textStyle="bold" />
@@ -54,7 +54,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="Notifications, files, and system control."
+                    android:text="Bildirim, dosya ve sistem kontrolu."
                     android:textColor="@color/text_secondary" />
             </LinearLayout>
         </LinearLayout>
@@ -99,7 +99,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Shortcut panel"
+                    android:text="Kisayol paneli"
                     android:textStyle="bold" />
 
                 <Button
@@ -113,7 +113,7 @@
                     android:paddingTop="8dp"
                     android:paddingRight="14dp"
                     android:paddingBottom="8dp"
-                    android:text="Reorder"
+                    android:text="Sirala"
                     android:textAllCaps="false"
                     android:textColor="@color/text_primary" />
             </LinearLayout>
@@ -123,7 +123,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="You can add EXE, shortcut, folder, URL, CMD, PowerShell, and Run commands. Long press to edit or delete."
+                android:text="EXE, kisayol, klasor, URL, CMD, PowerShell ve Calistir komutlari ekleyebilirsin. Uzun basarak duzenle veya sil."
                 android:textColor="@color/text_secondary" />
 
             <TextView
@@ -133,7 +133,7 @@
                 android:layout_marginTop="10dp"
                 android:background="@drawable/bg_section_outline"
                 android:padding="12dp"
-                android:text="Tap a tile to run it on the selected PC. Links open in the default browser or in the app that handles that protocol."
+                android:text="Kartlara dokununca secili PC uzerinde calisir. Linkler varsayilan tarayicida, protokol linkleri destekleyen uygulamada acilir."
                 android:textColor="@color/text_secondary" />
 
             <GridLayout
@@ -150,7 +150,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:text="No shortcuts yet. Use the plus tile to add one."
+                android:text="Henuz kısayol eklenmedi. Son karttaki arti ile yeni bir tane ekleyebilirsin."
                 android:textColor="@color/text_secondary" />
         </LinearLayout>
 
@@ -186,13 +186,6 @@
             android:orientation="vertical"
             android:visibility="gone" />
 
-        <Button
-            android:id="@+id/openGettingStartedGuideButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="Open the initial setup guide" />
-
         <EditText
             android:id="@+id/workerUrlInput"
             android:layout_width="match_parent"
@@ -206,14 +199,14 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:hint="Phone name" />
+            android:hint="Telefon adi" />
 
         <Button
             android:id="@+id/saveConfigButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:text="Save my settings" />
+            android:text="Ayarlarimi kaydet" />
 
         <TextView
             android:id="@+id/workerCapabilityStatusText"
@@ -222,16 +215,294 @@
             android:layout_marginTop="10dp"
             android:background="@drawable/bg_section_outline"
             android:padding="12dp"
-            android:text="Worker file mode: Checking."
+            android:text="Worker dosya modu: Kontrol ediliyor."
             android:textColor="@color/text_secondary"
             android:textStyle="bold" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/p2pMasterSwitch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="P2P canlı bağlantı kullan" />
+
+        <TextView
+            android:id="@+id/p2pGlobalStatusText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="P2P kapalı. Alt özellikler eski Worker/R2 yolunu kullanır."
+            android:textColor="@color/text_secondary" />
+
+        <LinearLayout
+            android:id="@+id/p2pOptionsContainer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="vertical">
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/p2pScreenLiveSwitch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Ekran canlı izlemede P2P kullan" />
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/p2pCameraLiveSwitch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Kamera canlı izlemede P2P kullan" />
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/p2pRemoteControlSwitch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Uzaktan kontrolde P2P input kullan" />
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/p2pPcAudioSwitch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="PC sesini P2P ile dinle" />
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/p2pMicrophoneAudioSwitch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Mikrofonu P2P ile dinle" />
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/p2pFileTransferSwitch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Büyük dosya transferinde P2P dene (deneysel)" />
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/p2pSystemMonitorSwitch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Canlı sistem izlemeyi P2P ile kullan" />
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/p2pProcessIconsSwitch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Process ikonlarını P2P ile yükle" />
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/p2pPhoneMicToPcSwitch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Telefon mikrofonunu PC hoparlorunden cal (deneysel)" />
+
+            <TextView
+                android:id="@+id/p2pMicrophoneInputHeading"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Dinlenecek PC mikrofonu"
+                android:textStyle="bold" />
+
+            <Spinner
+                android:id="@+id/p2pMicrophoneInputSpinner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp" />
+
+            <TextView
+                android:id="@+id/p2pPhoneMicOutputHeading"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Telefon mikrofonu PC cikisi"
+                android:textStyle="bold" />
+
+            <Spinner
+                android:id="@+id/p2pPhoneMicOutputSpinner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp" />
+
+            <TextView
+                android:id="@+id/p2pVideoTransportHeading"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="P2P goruntu tasima modu"
+                android:textStyle="bold" />
+
+            <Spinner
+                android:id="@+id/p2pVideoTransportSpinner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp" />
+
+            <LinearLayout
+                android:id="@+id/p2pScreenQualityRow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/p2pScreenQualityHeading"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="P2P ekran kalitesi"
+                        android:textStyle="bold" />
+
+                    <Spinner
+                        android:id="@+id/p2pScreenQualitySpinner"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/p2pScreenFpsHeading"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="P2P ekran FPS"
+                        android:textStyle="bold" />
+
+                    <Spinner
+                        android:id="@+id/p2pScreenFpsSpinner"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/p2pCameraQualityRow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/p2pCameraQualityHeading"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="P2P kamera kalitesi"
+                        android:textStyle="bold" />
+
+                    <Spinner
+                        android:id="@+id/p2pCameraQualitySpinner"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/p2pCameraFpsHeading"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="P2P kamera FPS"
+                        android:textStyle="bold" />
+
+                    <Spinner
+                        android:id="@+id/p2pCameraFpsSpinner"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/p2pAudioActions"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/startPcAudioButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="PC sesini dinle" />
+
+                <Button
+                    android:id="@+id/startMicrophoneAudioButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:text="Mikrofonu dinle" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/stopP2pAudioButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="P2P sesi durdur" />
+
+            <LinearLayout
+                android:id="@+id/p2pPhoneMicActions"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/startPhoneMicToPcButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Telefon mikrofonunu PC'de cal" />
+
+                <Button
+                    android:id="@+id/stopPhoneMicToPcButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:text="Telefon mikrofonunu durdur" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/p2pSystemStatusText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="P2P sistem özellikleri ana ayara bağlı."
+                android:textColor="@color/text_secondary" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/backgroundPermissionHeading"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="Background activity permission"
+            android:text="Arka plan calisma izni"
             android:textStyle="bold" />
 
         <TextView
@@ -239,7 +510,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:text="Checking background permission status."
+            android:text="Arka plan izni durumu kontrol ediliyor."
             android:textColor="@color/text_secondary" />
 
         <LinearLayout
@@ -254,7 +525,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Request permission" />
+                android:text="Izni iste" />
 
             <Button
                 android:id="@+id/checkBackgroundPermissionButton"
@@ -262,7 +533,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:text="Check status" />
+                android:text="Durumu kontrol et" />
 
             <Button
                 android:id="@+id/backgroundAdvancedSettingsButton"
@@ -270,22 +541,52 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:text="Open extra settings" />
+                android:text="Ek ayarlari ac" />
         </LinearLayout>
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/autoStartServiceSwitch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Telefon acilinca bildirim islerini baslat" />
+
+        <TextView
+            android:id="@+id/autoStartServiceHintText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Telefon acilip kilit acildiginda bildirim ve cihaz kaydi islerini planlar. Android 15 ve ustunde surekli servis yerine sistemin zamanladigi isler kullanilir. Uygulamayi zorla durdurursan tekrar bir kez acman gerekir."
+            android:textColor="@color/text_secondary" />
 
         <androidx.appcompat.widget.SwitchCompat
             android:id="@+id/backgroundClipboardMonitoringSwitch"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:text="Background clipboard monitoring (Experimental)" />
+            android:text="Arka plan pano takibi (Deneysel)" />
 
         <TextView
             android:id="@+id/cleanInstallHintText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="In a clean setup, the Worker URL and selected PC are not embedded into the APK. You enter the connection details later."
+            android:text="Temiz kurulumda Worker URL ve secili PC APK'nin icine gomulmez. Baglanti bilgilerini sonradan sen girersin."
+            android:textColor="@color/text_secondary" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/agentHiddenModeSwitch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="PC ajanini gorunmez calistir" />
+
+        <TextView
+            android:id="@+id/agentVisibilityStatusText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Gorunmez mod durumu bilinmiyor."
             android:textColor="@color/text_secondary" />
 
         <EditText
@@ -293,21 +594,21 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp"
-            android:hint="Pairing code" />
+            android:hint="Eslestirme kodu" />
 
         <Button
             android:id="@+id/pairButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:text="Pair with PC" />
+            android:text="PC ile eslestir" />
 
         <Button
             android:id="@+id/refreshStatusButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="Refresh PC status" />
+            android:text="PC durumunu yenile" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -321,7 +622,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Selected PC: -" />
+                android:text="Secili PC: -" />
 
             <TextView
                 android:id="@+id/selectedPcStatusBadge"
@@ -334,7 +635,7 @@
                 android:paddingTop="4dp"
                 android:paddingRight="10dp"
                 android:paddingBottom="4dp"
-                android:text="Unknown"
+                android:text="Bilinmiyor"
                 android:textSize="12sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
@@ -344,7 +645,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:text="Remove pairing" />
+                android:text="Eslemeyi kaldir" />
         </LinearLayout>
 
         <TextView
@@ -354,7 +655,7 @@
             android:layout_marginTop="8dp"
             android:background="@drawable/bg_section_outline"
             android:padding="12dp"
-            android:text="Selected Worker: checking R2 support."
+            android:text="Secili Worker: R2 destegi kontrol ediliyor."
             android:textColor="@color/text_secondary"
             android:textStyle="bold" />
 
@@ -363,21 +664,21 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Multi-PC selection" />
+            android:text="Coklu PC secimi" />
 
         <TextView
             android:id="@+id/statusText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:text="Status will appear here." />
+            android:text="Durum burada gorunecek." />
 
         <TextView
             android:id="@+id/pcListSummaryText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:text="PCs in the account will be summarized here."
+            android:text="Hesaptaki PC'ler burada ozetlenecek."
             android:textColor="@color/text_secondary" />
 
         <TextView
@@ -385,7 +686,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="Notification settings"
+            android:text="Bildirim ayarlari"
             android:textStyle="bold" />
 
         <TextView
@@ -393,7 +694,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:text="Notification preferences will appear here." />
+            android:text="Bildirim tercihleri burada gorunecek." />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -406,7 +707,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Load settings" />
+                android:text="Ayarlari yukle" />
 
             <Button
                 android:id="@+id/saveNotificationSettingsButton"
@@ -414,7 +715,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:text="Save settings" />
+                android:text="Ayarlari kaydet" />
         </LinearLayout>
 
         <androidx.appcompat.widget.SwitchCompat
@@ -422,50 +723,50 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Notify when the PC starts" />
+            android:text="PC acilinca bildir" />
 
         <androidx.appcompat.widget.SwitchCompat
             android:id="@+id/shutdownNotificationSwitch"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Notify when the PC shuts down" />
+            android:text="PC kapaninca bildir" />
 
         <androidx.appcompat.widget.SwitchCompat
             android:id="@+id/agentStopNotificationSwitch"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Notify when the agent closes" />
+            android:text="Ajan kapaninca bildir" />
 
         <androidx.appcompat.widget.SwitchCompat
             android:id="@+id/sleepNotificationSwitch"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Notify on sleep" />
+            android:text="Uyku modunu bildir" />
 
         <androidx.appcompat.widget.SwitchCompat
             android:id="@+id/wakeNotificationSwitch"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Notify on wake" />
+            android:text="Uyandiginda bildir" />
 
         <androidx.appcompat.widget.SwitchCompat
             android:id="@+id/offlineNotificationSwitch"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Notify on disconnect" />
+            android:text="Baglanti kesildiginde bildir" />
 
         <androidx.appcompat.widget.SwitchCompat
             android:id="@+id/commandFailedNotificationSwitch"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Notify on failed commands" />
+            android:text="Basarisiz komutlari bildir" />
 
         <TextView
             android:id="@+id/notificationDisplayLimitHeading"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
-            android:text="Notification list limit"
+            android:text="Bildirim listesi limiti"
             android:textStyle="bold" />
 
         <EditText
@@ -473,7 +774,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:hint="Example: 10"
+            android:hint="Ornek: 10"
             android:inputType="number"
             android:maxLines="1" />
 
@@ -482,15 +783,46 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:text="Sets how many notifications are shown in the notification center at once. Use a value between 5 and 50."
+            android:text="Bildirim merkezinde ayni anda kac bildirim gosterilecegini belirler. 5 ile 50 arasi bir deger kullan."
             android:textColor="@color/text_secondary" />
+
+        <TextView
+            android:id="@+id/notificationButtonsHeading"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="Bildirim butonlari"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/notificationButtonsHintText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="&quot;PC acildi&quot; bildiriminde 'Zorla Kapat' butonunun yaninda gorunecek 3 ozel buton tanimla. Her buton sirayla birden fazla komut calistirabilir; komutlar arasina bekleme suresi koyabilirsin. Not: Bildirimi asagi genisletmen gerekebilir (butonlar genisletilmis gorunumde cikar)."
+            android:textColor="@color/text_secondary" />
+
+        <TextView
+            android:id="@+id/notificationButtonsSummaryText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Henuz ozel buton tanimlanmadi."
+            android:textColor="@color/text_secondary" />
+
+        <Button
+            android:id="@+id/manageNotificationButtonsButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Bildirim butonlarini yonet" />
 
         <TextView
             android:id="@+id/securityHeading"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="Security and session"
+            android:text="Guvenlik ve oturum"
             android:textStyle="bold" />
 
         <LinearLayout
@@ -504,7 +836,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Lock" />
+                android:text="Kilitle" />
 
             <Button
                 android:id="@+id/shutdownButton"
@@ -512,7 +844,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:text="Force shutdown" />
+                android:text="Zorla kapat" />
         </LinearLayout>
 
         <LinearLayout
@@ -526,7 +858,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Force restart" />
+                android:text="Zorla yeniden baslat" />
 
             <Button
                 android:id="@+id/logoffButton"
@@ -534,7 +866,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:text="Log off" />
+                android:text="Oturumu kapat" />
         </LinearLayout>
 
         <TextView
@@ -542,7 +874,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="Media and sound"
+            android:text="Medya ve ses"
             android:textStyle="bold" />
 
         <LinearLayout
@@ -565,14 +897,6 @@
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
                 android:text="Stop" />
-
-            <Button
-                android:id="@+id/nextTrackButton"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:text="Next" />
         </LinearLayout>
 
         <LinearLayout
@@ -586,38 +910,72 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Previous" />
+                android:text="Onceki" />
 
             <Button
-                android:id="@+id/volumeUpButton"
+                android:id="@+id/nextTrackButton"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:text="Volume +" />
-
-            <Button
-                android:id="@+id/volumeDownButton"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:text="Volume -" />
+                android:text="Sonraki" />
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/audioOutputHeading"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Windows ses cikisi"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:orientation="horizontal">
+
+            <Spinner
+                android:id="@+id/audioOutputSpinner"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1" />
+
+            <Button
+                android:id="@+id/refreshAudioDevicesButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="Yenile" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/volumeLevelText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Ses: -" />
+
+        <SeekBar
+            android:id="@+id/volumeSeekBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="100"
+            android:progress="50" />
 
         <Button
             android:id="@+id/muteButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Mute / Unmute" />
+            android:text="Mute / Sessize al" />
 
         <TextView
             android:id="@+id/appLaunchHeading"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="Launch app"
+            android:text="Uygulama baslat"
             android:textStyle="bold" />
 
         <LinearLayout
@@ -669,35 +1027,35 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Open Chrome + Spotify + Discord" />
+            android:text="Chrome + Spotify + Discord ac" />
 
         <EditText
             android:id="@+id/customAppPathInput"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:hint="Custom app path or alias" />
+            android:hint="Custom uygulama yolu veya alias" />
 
         <EditText
             android:id="@+id/customAppArgumentsInput"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:hint="Custom app arguments (optional)" />
+            android:hint="Custom uygulama argumanlari (opsiyonel)" />
 
         <Button
             android:id="@+id/launchCustomAppButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Run selected custom app" />
+            android:text="Secili custom uygulamayi calistir" />
 
         <TextView
             android:id="@+id/processHeading"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="Running processes"
+            android:text="Calisan islemler"
             android:textStyle="bold" />
 
         <LinearLayout
@@ -711,7 +1069,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Open apps" />
+                android:text="Acik uygulamalar" />
 
             <Button
                 android:id="@+id/loadAllProcessesButton"
@@ -719,22 +1077,39 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:text="All processes" />
+                android:text="Tum islemler" />
+
+            <Button
+                android:id="@+id/reloadProcessIconsButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:text="Ikonlari yenile" />
         </LinearLayout>
+
+        <EditText
+            android:id="@+id/processSearchInput"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:hint="Process ara: ad, yayinci, pencere veya PID"
+            android:inputType="text"
+            android:maxLines="1" />
 
         <EditText
             android:id="@+id/killProcessInput"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:hint="The selected process name appears here" />
+            android:hint="Secilen process adi buraya gelir" />
 
         <Button
             android:id="@+id/killSelectedProcessButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Close selected process" />
+            android:text="Secili process'i kapat" />
 
         <LinearLayout
             android:id="@+id/processListContainer"
@@ -748,22 +1123,46 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="System information"
+            android:text="Sistem bilgisi"
             android:textStyle="bold" />
 
-        <Button
-            android:id="@+id/refreshSystemInfoButton"
+        <LinearLayout
+            android:id="@+id/systemInfoActions"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Refresh system information" />
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/refreshSystemInfoButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Yenile" />
+
+            <Button
+                android:id="@+id/startLiveSystemInfoButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:text="Canli baslat" />
+
+            <Button
+                android:id="@+id/stopLiveSystemInfoButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:text="Canli durdur" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/systemInfoText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="System information will appear here."
+            android:text="Sistem bilgileri burada gorunecek."
             android:textColor="@color/text_secondary" />
 
         <TextView
@@ -771,7 +1170,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="Clipboard and keyboard"
+            android:text="Clipboard ve klavye"
             android:textStyle="bold" />
 
         <EditText
@@ -779,7 +1178,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:hint="Clipboard text" />
+            android:hint="Clipboard metni" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -792,7 +1191,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Send clipboard" />
+                android:text="Clipboard gonder" />
 
             <Button
                 android:id="@+id/clipboardGetButton"
@@ -800,7 +1199,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:text="Read clipboard" />
+                android:text="Clipboard oku" />
 
             <Button
                 android:id="@+id/clipboardClearButton"
@@ -816,14 +1215,14 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Enable clipboard sync" />
+            android:text="Clipboard senkronizasyonunu ac" />
 
         <TextView
             android:id="@+id/clipboardSyncStatusText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Clipboard sync is off."
+            android:text="Clipboard senkronizasyonu kapali."
             android:textColor="@color/text_secondary" />
 
         <EditText
@@ -831,14 +1230,14 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:hint="Text to send via keyboard" />
+            android:hint="Klavye ile gonderilecek metin" />
 
         <Button
             android:id="@+id/sendKeyboardButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Type text" />
+            android:text="Metni yaz" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -929,7 +1328,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:text="The touchpad area throttles requests; in normal personal use it does not hit the limit aggressively." />
+            android:text="Touchpad alanı istekleri throttle'lar; normal kişisel kullanımda limiti çok sert zorlamaz." />
 
         <View
             android:id="@+id/touchpadView"
@@ -951,7 +1350,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Drag mode off" />
+                android:text="Drag modu kapali" />
 
             <Button
                 android:id="@+id/middleClickButton"
@@ -959,7 +1358,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:text="Middle click" />
+                android:text="Orta tik" />
         </LinearLayout>
 
         <LinearLayout
@@ -973,7 +1372,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Up" />
+                android:text="Yukari" />
 
             <Button
                 android:id="@+id/mouseDownButton"
@@ -981,7 +1380,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:text="Down" />
+                android:text="Asagi" />
         </LinearLayout>
 
         <LinearLayout
@@ -995,7 +1394,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Left" />
+                android:text="Sola" />
 
             <Button
                 android:id="@+id/mouseRightButton"
@@ -1003,7 +1402,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:text="Right" />
+                android:text="Saga" />
         </LinearLayout>
 
         <LinearLayout
@@ -1017,7 +1416,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Left click" />
+                android:text="Sol tik" />
 
             <Button
                 android:id="@+id/rightClickButton"
@@ -1025,7 +1424,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:text="Right click" />
+                android:text="Sag tik" />
         </LinearLayout>
 
         <LinearLayout
@@ -1055,7 +1454,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="File explorer"
+            android:text="Dosya gezgini"
             android:textStyle="bold" />
 
         <EditText
@@ -1063,7 +1462,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:hint="Remote folder path (leave blank = drives)" />
+            android:hint="Uzak klasor yolu (bos birak = diskler)" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -1076,7 +1475,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="List drives" />
+                android:text="Diskleri listele" />
 
             <Button
                 android:id="@+id/listFilesButton"
@@ -1084,7 +1483,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:text="List folder" />
+                android:text="Klasoru listele" />
         </LinearLayout>
 
         <LinearLayout
@@ -1098,7 +1497,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Parent folder" />
+                android:text="Ust klasor" />
 
             <Button
                 android:id="@+id/pickUploadFileButton"
@@ -1106,7 +1505,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:text="Upload file from phone" />
+                android:text="Telefondan dosya yukle" />
         </LinearLayout>
 
         <TextView
@@ -1114,14 +1513,14 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:text="Selected file: -" />
+            android:text="Secili dosya: -" />
 
         <TextView
             android:id="@+id/fileSelectionSummaryText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Multi-select is off."
+            android:text="Coklu secim kapali."
             android:textColor="@color/text_secondary" />
 
         <EditText
@@ -1129,21 +1528,21 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:hint="New folder name" />
+            android:hint="Yeni klasor adi" />
 
         <Button
             android:id="@+id/createFolderButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Create a new folder in the current folder" />
+            android:text="Mevcut klasorde yeni klasor olustur" />
 
         <EditText
             android:id="@+id/renameTargetInput"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:hint="New name for selected item" />
+            android:hint="Secili oge icin yeni ad" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -1156,7 +1555,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Run selected file" />
+                android:text="Secili dosyayi calistir" />
 
             <Button
                 android:id="@+id/downloadSelectedFileButton"
@@ -1164,7 +1563,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:text="Download selected file" />
+                android:text="Secili dosyayi indir" />
         </LinearLayout>
 
         <LinearLayout
@@ -1178,7 +1577,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Preview selected file" />
+                android:text="Secili dosyayi onizle" />
 
             <Button
                 android:id="@+id/clearFileSelectionButton"
@@ -1186,7 +1585,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:text="Clear selection" />
+                android:text="Secimi temizle" />
         </LinearLayout>
 
         <LinearLayout
@@ -1200,7 +1599,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Rename selected item" />
+                android:text="Secili ogeyi yeniden adlandir" />
 
             <Button
                 android:id="@+id/deleteSelectedFileButton"
@@ -1208,7 +1607,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:text="Delete selected item" />
+                android:text="Secili ogeyi sil" />
         </LinearLayout>
 
         <Button
@@ -1216,7 +1615,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Delete selected items" />
+            android:text="Secilen ogeleri toplu sil" />
 
         <ProgressBar
             android:id="@+id/transferProgressBar"
@@ -1232,7 +1631,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Waiting for transfer."
+            android:text="Aktarim bekleniyor."
             android:textColor="@color/text_secondary" />
 
         <TextView
@@ -1240,7 +1639,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:text="Tap a folder to open it. Long press to select an item, and tap a file to use the run/download flow." />
+            android:text="Bir klasore dokununca acilir. Uzun basarak oge sec, dosyaya dokunarak calistirma/indirme akisini kullan." />
 
         <LinearLayout
             android:id="@+id/remoteFilesContainer"
@@ -1254,7 +1653,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="Camera"
+            android:text="Kamera"
             android:textStyle="bold" />
 
         <TextView
@@ -1262,7 +1661,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:text="Choose a camera on the selected PC, capture a single frame, or start live viewing."
+            android:text="Secili PC'deki kamerayi sec, tek kare al veya canli izle. Not: Kamera LED'i donanim/surucu tarafindan yonetilir; uygulama LED'in yanmamasini garanti edemez."
             android:textColor="@color/text_secondary" />
 
         <TextView
@@ -1270,7 +1669,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="Camera selection"
+            android:text="Kamera secimi"
             android:textStyle="bold" />
 
         <Spinner
@@ -1284,7 +1683,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Refresh camera list" />
+            android:text="Kamera listesini yenile" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -1302,7 +1701,7 @@
                     android:id="@+id/cameraQualityHeading"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Quality"
+                    android:text="Kalite"
                     android:textStyle="bold" />
 
                 <Spinner
@@ -1323,7 +1722,7 @@
                     android:id="@+id/cameraLiveModeHeading"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Live mode"
+                    android:text="Canli mod"
                     android:textStyle="bold" />
 
                 <Spinner
@@ -1339,7 +1738,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Mirror mode" />
+            android:text="Ayna modu" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -1352,7 +1751,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Capture single frame" />
+                android:text="Tek kare al" />
 
             <Button
                 android:id="@+id/startCameraPreviewButton"
@@ -1360,39 +1759,76 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:text="Start live camera" />
+                android:text="Canli kamera izle" />
         </LinearLayout>
 
-        <Button
-            android:id="@+id/stopCameraPreviewButton"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Stop camera" />
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/stopCameraPreviewButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Kamerayi durdur" />
+
+            <Button
+                android:id="@+id/saveCameraPreviewButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="Indir" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/cameraStatusText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:lines="2"
+            android:ellipsize="end"
+            android:textSize="12sp"
             android:layout_marginTop="6dp"
-            android:text="Camera is off."
+            android:text="Kamera kapali."
             android:textColor="@color/text_secondary" />
 
-        <ImageView
+        <com.uzaktanbildirim.mobile.ZoomableImageView
             android:id="@+id/cameraPreviewImage"
             android:layout_width="match_parent"
             android:layout_height="220dp"
             android:layout_marginTop="10dp"
             android:adjustViewBounds="true"
-            android:contentDescription="Camera preview"
+            android:background="@color/surface_card"
+            android:contentDescription="Kamera onizleme"
             android:scaleType="fitCenter" />
+
+        <!-- Zoom tasmasini kesmek icin clipChildren'li kapsayici. Ic TextureView aspect-fit olculur ve
+             transform edildiginde bu kutuya klip olur. FrameLayout'a ID verilmez (moveAnchoredView ic
+             renderer'in id'siyle bu kutuyu bir butun olarak tasir). -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="220dp"
+            android:layout_marginTop="10dp"
+            android:clipChildren="true"
+            android:clipToPadding="true"
+            android:visibility="gone">
+
+            <com.uzaktanbildirim.mobile.WebRtcTextureRenderer
+                android:id="@+id/cameraVideoRenderer"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:visibility="gone" />
+        </FrameLayout>
 
         <TextView
             android:id="@+id/screenshotHeading"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="Screen capture"
+            android:text="Ekran goruntusu"
             android:textStyle="bold" />
 
         <LinearLayout
@@ -1408,7 +1844,7 @@
                 android:id="@+id/filePreviewTitleText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-            android:text="File preview"
+                android:text="Dosya onizleme"
                 android:textStyle="bold" />
 
             <ImageView
@@ -1417,7 +1853,7 @@
                 android:layout_height="180dp"
                 android:layout_marginTop="10dp"
                 android:adjustViewBounds="true"
-                android:contentDescription="File preview image"
+                android:contentDescription="Dosya onizleme resmi"
                 android:scaleType="fitCenter"
                 android:visibility="gone" />
 
@@ -1426,7 +1862,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                android:text="A quick preview of the selected file appears here."
+                android:text="Secili dosyanin hizli onizlemesi burada gosterilir."
                 android:textColor="@color/text_secondary" />
         </LinearLayout>
 
@@ -1441,7 +1877,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Request screenshot" />
+                android:text="Screenshot iste" />
 
             <Button
                 android:id="@+id/openScreenshotButton"
@@ -1449,7 +1885,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:text="Zoom / open" />
+                android:text="Buyut / ac" />
         </LinearLayout>
 
         <LinearLayout
@@ -1463,7 +1899,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Download screenshot" />
+                android:text="Screenshot indir" />
 
             <Button
                 android:id="@+id/pickImageUploadButton"
@@ -1471,7 +1907,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:text="Choose and upload image / screenshot" />
+                android:text="Resim / screenshot secip yukle" />
         </LinearLayout>
 
         <LinearLayout
@@ -1485,7 +1921,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Original live preview" />
+                android:text="Orijinal canli onizleme" />
 
             <Button
                 android:id="@+id/stopLivePreviewButton"
@@ -1493,7 +1929,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:text="Stop live preview" />
+                android:text="Canli onizlemeyi durdur" />
         </LinearLayout>
 
         <Button
@@ -1501,31 +1937,82 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Start 1080p live preview" />
+            android:text="1080p canli onizleme baslat" />
+
+        <Button
+            android:id="@+id/toggleScreenshotClickModeButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Screenshot tiklama modunu ac" />
 
         <TextView
             android:id="@+id/livePreviewStatusText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:lines="2"
+            android:ellipsize="end"
+            android:textSize="12sp"
             android:layout_marginTop="6dp"
-            android:text="Live screen preview is off."
+            android:text="Canli ekran onizlemesi kapali."
             android:textColor="@color/text_secondary" />
 
-        <ImageView
+        <com.uzaktanbildirim.mobile.ZoomableImageView
             android:id="@+id/screenshotPreview"
             android:layout_width="match_parent"
             android:layout_height="220dp"
             android:layout_marginTop="10dp"
             android:adjustViewBounds="true"
-            android:contentDescription="Screenshot preview"
+            android:background="@color/surface_card"
+            android:contentDescription="Screenshot onizleme"
             android:scaleType="fitCenter" />
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="220dp"
+            android:layout_marginTop="10dp"
+            android:clipChildren="true"
+            android:clipToPadding="true"
+            android:visibility="gone">
+
+            <com.uzaktanbildirim.mobile.WebRtcTextureRenderer
+                android:id="@+id/screenshotVideoRenderer"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:visibility="gone" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:id="@+id/screenshotClickActionsRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <Button
+                android:id="@+id/screenshotLeftClickButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Sol tik" />
+
+            <Button
+                android:id="@+id/screenshotRightClickButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:text="Sag tik" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/resultHeading"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="Latest result"
+            android:text="Son sonuc"
             android:textStyle="bold" />
 
         <TextView
@@ -1533,7 +2020,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="The latest command result will appear here." />
+            android:text="Son komut sonucu burada gorunecek." />
 
         <TextView
             android:id="@+id/logHeading"
@@ -1542,6 +2029,13 @@
             android:layout_marginTop="20dp"
             android:text="Log"
             android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/copyLogButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Logu kopyala" />
 
         <TextView
             android:id="@+id/logText"
@@ -1556,15 +2050,24 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
             android:paddingTop="4dp"
-            android:text="Estimated limit information will appear here."
+            android:text="Yaklasik limit bilgisi burada gorunecek."
             android:textAppearance="?attr/textAppearanceBodySmall" />
+
+        <TextView
+            android:id="@+id/appVersionText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="Mobil surum bilgisi yukleniyor."
+            android:textAppearance="?attr/textAppearanceBodySmall"
+            android:textColor="@color/text_secondary" />
 
         <TextView
             android:id="@+id/notificationCenterHeading"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="Last 5 notifications"
+            android:text="Son 5 bildirim"
             android:textStyle="bold" />
 
         <TextView
@@ -1572,7 +2075,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:text="The last 5 notifications will appear here."
+            android:text="Son 5 bildirim burada gorunecek."
             android:textColor="@color/text_secondary" />
 
         <LinearLayout
@@ -1586,7 +2089,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Refresh center" />
+                android:text="Merkezi yenile" />
 
             <Button
                 android:id="@+id/markAllNotificationsReadButton"
@@ -1594,7 +2097,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:text="Mark all as read" />
+                android:text="Tumunu okundu yap" />
         </LinearLayout>
 
         <LinearLayout
